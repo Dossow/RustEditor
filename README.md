@@ -1,211 +1,174 @@
-# 🎬 RustMux
+# RustMux
 
-[English](#-english) | [Español](#-español)
+[English](#english) | [Español](#español)
 
 ---
 
-## 🇬🇧 English
+## English
 
-**RustMux** is a fast, lightweight multitrack video editor written in **Rust**, featuring a native **HTML/Tailwind GUI powered by WebView2**. It combines **Avidemux**-style quick trimming with modern image enhancement tools, Chroma Key compositing, advanced upscaling, optional **Blur (`blur.exe`)** integration, and direct music downloading from **YouTube**.
+**RustMux** is a lightweight multitrack desktop video editor written in **Rust** with a native HTML/Tailwind UI powered by **WebView2** (`tao` + `wry`), combining **Avidemux-style** fast trimming with multitrack composition, real-time image effects, optional video upscaling, YouTube music download, and optional **Blur (`blur.exe`)** motion blur integration.
 
-### ✨ Key Features
+### Key Features
 
-#### 🎵 Direct YouTube Music Download & Integration
-* **Load music from YouTube**: downloads audio directly from YouTube links using `yt-dlp.exe`.
-* Automatic conversion via `ffmpeg.exe` to `MP3`, `WAV`, `M4A`, or `Opus`, loading the track straight into your active timeline.
+- **Language switcher (`EN` / `ES`)**: English is enabled by default, with full Spanish translation available from the top **Language** menu (persisted automatically).
+- **Media & Drag & Drop**: Import video, audio, and images via native file dialogs or by dragging files directly into the window.
+- **Load music from YouTube**: Download audio tracks using `yt-dlp.exe`, convert them with `ffmpeg.exe` (`MP3`, `WAV`, `M4A`, `OGG/Opus`), and optionally drop them onto the active audio track.
+- **Multitrack Timeline**: Add/remove video, audio, and photo overlay tracks; drag clips to move (with magnetic snapping to playhead, A/B markers, and clip edges); trim left/right edges; split clips with the **Razor** tool (`C`); mute individual clips, tracks, or global audio (`M`).
+- **Avidemux-style Fast Trimming**: Mark `[ A` and `B ]` points, **Keep A-B**, **Delete A-B**, split at playhead (`S`), and export lossless **Stream Copy** trims in seconds when compatible.
+- **Effects & Composition (all optional)**:
+  - **Per-layer composition (video & photo)**: quick layout presets (`Full`, `PiP Top-R`, `PiP Bot-R`, `Left Half`, `Right Half`, `Center`), scale, opacity, X/Y position (draggable directly over the preview), flip H/V, rotation (`0°/90°/180°/270°`), **blend modes** (`Normal`, `Multiply`, `Screen`, `Overlay`, `Addition`, `Lighten`, `Darken`, `Difference`, `Soft Light`), and **Chroma Key** (green/blue screen or custom color via FFmpeg `colorkey`).
+  - **Color & creative filters**: one-click presets (`None`, `B&W`, `Sepia`, `Cinematic`, `Cool`, `Warm`, `Negative`, `Edges`), brightness, contrast, saturation, hue, temperature, and gamma with live preview and FFmpeg rendering.
+  - **Visuals, orientation & fades**: Gaussian blur (`gblur`), vignette (`vignette`), global flip/rotation, and `Fade In` / `Fade Out`.
+- **Subtitles**: Add, edit, import, and export `.SRT` files; preview live and export as burned-in stylized **ASS** or soft **SRT** tracks.
+- **Export, Upscaling & Quality Control**:
+  - Choose full project or `A → B` range, container (`MP4`, `MKV`, `MOV`, `WebM`), codec (`H.264`/`H.265` CPU or NVENC, `VP9`), **FPS** (`Original`, `24`, `30`, `60`, `120`, `144`, or custom), and **CRF** quality.
+  - Optional output resolution scaling (`480p`, `720p`, `1080p`, `2K`, `4K`, `2×`, `Vertical 9:16`, or custom `W×H`) with selectable interpolation (`Lanczos`, `Spline`, `Bicubic`, `Bilinear`) and optional enhancement filters (`CAS` adaptive sharpening, `hqdn3d` denoise, `deband`, contrast/saturation).
+  - Optional **Blur v1.9** (`blur.exe`) motion blur and frame interpolation pass on export.
+- **Automatic Proxy Preview**: Non-native formats in WebView2 (such as `.avi` or `.mkv`) automatically generate a temporary MP4 preview proxy via FFmpeg.
+- **Projects**: Save and reload projects as `.ovproj` / `.rmux` JSON files (retrocompatible).
 
-#### 🎨 Image Enhancement & Creative Filters
-* **Optional visual enhancement on export**: adaptive sharpening (`cas`), noise reduction (`hqdn3d`), debanding (`deband`), and fine contrast/saturation tuning (`eq`).
-* **Color & 1-click presets**: `None`, `B&W`, `Sepia`, `Cinema`, `Cold`, `Warm`, `Negative`, and `Edges`.
-* **Real-time adjustments**: brightness, contrast, saturation, hue, temperature, and gamma with live preview and native FFmpeg rendering.
-* **Visual effects & fades**: cinematic vignette (`vignette`), global mirror/rotation, and `Fade In` / `Fade Out` transitions.
+### Download (Ready to Use)
 
-#### 🟩 Chroma Key & Multitrack Compositing
-* **Chroma Key**: green screen or custom color removal with similarity and blend/smoothing controls.
-* **Per-layer compositing (video & image)**: quick presets (`Full`, `PiP Top-Right`, `PiP Bottom-Right`, `Left Half`, `Right Half`, `Center`), scale, opacity, rotation (`0°/90°/180°/270°`), horizontal/vertical flip, and direct drag-to-position on the viewer.
-* **Blend modes**: `Normal`, `Multiply`, `Screen`, `Overlay`, `Addition`, `Lighten`, `Darken`, `Difference`, and `SoftLight`.
+A portable Windows package (`release-stable.rar`) containing `rustmux.exe`, `WebView2Loader.dll`, and the optional external tools (`blur/`, `tools/yt-dlp.exe`) can be distributed via the repository's **Releases** page. It is intentionally excluded from Git via `.gitignore`.
 
-#### 💨 Clip Blur (Gaussian & Motion Blur)
-* **Gaussian blur (`gblur`)**: apply directly as a visual effect on your clips.
-* **Optional `blur.exe` v1.9 integration**: apply local motion blur and interpolation during export with real-time progress and logs.
+### Architecture
 
-#### 📐 Advanced Image Scaling
-* **Output resolutions**: `Original`, `480p`, `720p`, `1080p`, `2K`, `4K`, `2×`, `Vertical 9:16`, or custom (`Width × Height`).
-* **Scaling algorithms**: `Lanczos`, `Spline`, `Bicubic`, and `Bilinear`.
+- `src/main.rs`: Native desktop window (`tao` + `wry` WebView2) and drag-and-drop bridge.
+- `src/server.rs`: Local `tiny_http` server (`127.0.0.1:0`) with HTTP `Range` (`206 Partial Content`) media streaming and REST API.
+- `src/model/`: Project state, multitrack timeline, image effects, composition, subtitles (`SRT`/`ASS`), and export/Blur configs.
+- `src/export/`: FFmpeg `filter_complex` builder, `stream_copy` detection, export runner with live progress, and optional `blur.exe` v1.9 integration.
+- `src/media/probe.rs`: Media inspection using `ffmpeg -i` (no `ffprobe` required) and `image`.
+- `src/youtube.rs`: YouTube audio download pipeline (`yt-dlp.exe` + `ffmpeg.exe`).
+- `src/web/index.html`: Single-file bilingual (`EN`/`ES`) UI embedded in the binary.
+- `build.rs`: Automatically copies `WebView2Loader.dll` beside the compiled executable on Windows GNU toolchains.
 
-#### ✂️ Multitrack Editing & Quick Trimming (Avidemux Style)
-* **Versatile import**: `+ Video`, `+ Audio`, `+ Photo` buttons (native Windows dialogs) or direct *drag & drop* into the window.
-* **Multitrack timeline**: manage multiple video, audio, and alpha-transparent PNG image tracks; drag to move or trim edges; split precisely with the `Razor / Cut` tool; mute individual tracks, clips, or global audio.
-* **Lossless A-B trimming (`stream_copy`)**: `[ A` and `B ]` markers, `Keep A-B`, `Delete A-B`, `Split (S)`, and `Save Trim (A-B)`.
-* **Subtitles**: built-in editor with `.srt` import/export, customizable size, color, and position (burned-in ASS or SRT track).
-* **Flexible export**: FPS selection (`Original`, `24`, `30`, `60`, `120`, `144`, or custom), containers (`MP4`, `MKV`, `MOV`, `WebM`), codecs (`H.264/H.265` CPU or `NVENC`, `VP9`), and `CRF` quality control.
-* **Project management**: save and load sessions in `.ovproj` / `.rmux` format.
-
-### 🏗️ Architecture
-
-* **Native window (`tao` + `wry`)**: renders the HTML interface (`src/web/index.html`) inside WebView2 with native drag-and-drop file support.
-* **Local HTTP server (`tiny_http` on `127.0.0.1:0`)**:
-  * Serves the RustMux UI and local REST API (`/api/*`).
-  * Streams local media using HTTP `Range` (`206 Partial Content`) for smooth, hardware-accelerated playback in `<video>`, `<audio>`, and `<img>`.
-  * Automatically generates a temporary MP4 proxy via `ffmpeg.exe` if WebView2 does not natively support the input format (e.g., `.avi`, `.mkv`, `.flv`).
-* **Rust engine (`FFmpeg` + optional `Blur`)**:
-  * Lightweight media inspection using `ffmpeg -i` (`src/media/probe.rs`), without requiring `ffprobe`.
-  * Isolated integration with `blur/blur.exe` v1.9 (`src/export/blur_runner.rs`).
-* **Build script (`build.rs`)**: automatically copies `WebView2Loader.dll` next to the executable when building for `x86_64-pc-windows-gnu`.
-
-### ⌨️ Keyboard Shortcuts
+### Keyboard Shortcuts
 
 | Key | Action |
 | --- | --- |
 | `Space` | Play / Pause |
-| `←` / `→` | Step backward / forward one frame |
-| `A` / `B` | Set A / B marker at playhead |
-| `V` / `C` | Selection / Razor tool |
+| `←` / `→` | Step previous / next frame |
+| `A` / `B` | Set marker A / B at playhead |
+| `V` / `C` | Select / Razor tool |
 | `S` | Split selected clip at playhead |
-| `Del` | Delete selected item |
-| `M` | Mute / unmute global audio |
+| `Delete` | Delete selected item |
+| `M` | Toggle global mute |
 
-### 🚀 Build & Run
+### Build from Source (Windows)
 
-#### Requirements (Windows)
-* Rust toolchain: `x86_64-pc-windows-gnu`
-* External binaries in the project/PATH depending on features used: `ffmpeg.exe`, `yt-dlp.exe`, and (optional) `blur/blur.exe`.
-
-#### Build and run in Release mode
-
-```powershell
-$env:PATH = "$env:USERPROFILE\.cargo\mingw-tools;$env:PATH"
-cargo build --release
-.\target\release\openvideo.exe
-```
-
-> **Note:** Make sure to keep `WebView2Loader.dll` in the same folder as `openvideo.exe` (`build.rs` copies it automatically during compilation).
-
-### 🧪 Testing
+Requirements:
+- Rust (`stable-x86_64-pc-windows-gnu` or MSVC)
+- Microsoft Edge WebView2 Runtime (preinstalled on Windows 10/11)
+- External `ffmpeg.exe` on `PATH` or inside `./blur/lib/ffmpeg/ffmpeg.exe` (required for media probing, proxy preview, and export)
+- Optional: `./blur/blur.exe` (for motion blur) and `./tools/yt-dlp.exe` (for YouTube music downloads)
 
 ```powershell
-$env:PATH = "$env:USERPROFILE\.cargo\mingw-tools;$env:PATH"
-
-# Unit tests (includes Range parsing and tiny_http 206 Partial Content server)
+# Run unit tests
 cargo test
 
-# Real E2E test with ffmpeg.exe and blur.exe
+# Run real E2E tests (requires ffmpeg.exe; Blur test also requires blur.exe)
 cargo test e2e_exportacion_recorte_multipista_y_blur -- --ignored --nocapture
-
-# Real E2E test for image effects and compositing
+cargo test e2e_escalado_y_mejora_calidad -- --ignored --nocapture
 cargo test e2e_efectos_imagen_y_composicion -- --ignored --nocapture
+
+# Build release executable
+cargo build --release
+.\target\release\rustmux.exe
 ```
 
-### 🔧 Technical Note on `blur.exe` v1.9
+> Keep `WebView2Loader.dll` in the same folder as `rustmux.exe` (`build.rs` copies it automatically).
 
-The bundled `blur/blur.exe` binary has a bug when receiving both `-c` and `-o` flags simultaneously. RustMux works around this by writing a `.blur-config.cfg` file inside an isolated temporary folder next to the intermediate video and running:
+### Credits & Third-Party Tools
 
-```text
-blur.exe -i <in> -o <out> -n -p -v
-```
+**RustMux** is written from scratch in Rust and is **not a fork** of any of the projects below. It only integrates them as **optional external CLI tools** (none of their source code or binaries are committed to this Git repository):
 
-This allows the process to run inside `blur/` without altering your original files or overwriting your `blur/.blur-config.cfg`.
+- **[blur](https://github.com/f0e/blur)** by `f0e` (`blur.exe`) — optional motion blur and frame interpolation (**GPL-3.0**)
+- **[FFmpeg](https://ffmpeg.org)** (`ffmpeg.exe`, [source](https://git.ffmpeg.org/ffmpeg.git)) — media probing, proxy preview, filtering, and export (**GPL-3.0** for full builds with `libx264`/`libx265`, or **LGPL-2.1+**)
+- **[yt-dlp](https://github.com/yt-dlp/yt-dlp)** (`yt-dlp.exe`) — optional audio download for *Load music from YouTube* (**Unlicense**)
+- **[Microsoft Edge WebView2 SDK](https://learn.microsoft.com/en-us/microsoft-edge/webview2/)** (`WebView2Loader.dll`) — native HTML rendering host
+
+See **[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)** for full attributions, Rust crate licenses, and GPL-3.0 notices for the portable release archive (`release-stable.rar`).
+
+### License
+
+The source code of **RustMux** is licensed under the **[MIT License](LICENSE)**. Third-party tools remain governed by their own licenses listed above.
 
 ---
 
-## 🇪🇸 Español
+## Español
 
-**RustMux** es un editor de video multipista rápido y ligero escrito en **Rust**, con una interfaz gráfica nativa basada en **HTML/Tailwind sobre WebView2**. Combina la agilidad de recorte rápido estilo **Avidemux** con herramientas modernas de mejora de imagen, composición con Chroma Key, escalado avanzado, integración con **Blur (`blur.exe`)** y descarga directa de música desde **YouTube**.
+**RustMux** es un editor de video multipista ligero para escritorio escrito en **Rust**, con interfaz gráfica nativa HTML/Tailwind en **WebView2** (`tao` + `wry`), que combina recorte rápido estilo **Avidemux** con composición multipista, efectos de imagen en tiempo real, escalado opcional de resolución, descarga de música desde YouTube e integración opcional con **Blur (`blur.exe`)**.
 
-### ✨ Características Principales
+### Características principales
 
-#### 🎵 Descarga e Integración Directa de Música desde YouTube
-* **Load music from YouTube**: descarga audio directamente desde enlaces de YouTube utilizando `yt-dlp.exe`.
-* Conversión automática con `ffmpeg.exe` a `MP3`, `WAV`, `M4A` u `Opus`, integrando la pista descargada directamente en tu línea de tiempo activa.
+- **Selector de idioma (`Language`: English / Español)**: inglés activo por defecto, con traducción completa al español accesible desde el menú superior **Language / Idioma** (la preferencia se guarda automáticamente).
+- **Medios y Arrastrar y Soltar**: importa videos, audios e imágenes mediante diálogos nativos o arrastrando archivos directamente a la ventana.
+- **Load music from YouTube**: descarga audio con `yt-dlp.exe`, lo convierte con `ffmpeg.exe` (`MP3`, `WAV`, `M4A`, `OGG/Opus`) y opcionalmente lo añade a la pista de audio activa.
+- **Línea de tiempo multipista**: añade/elimina pistas de video, audio y fotos; mueve clips arrastrando el cuerpo (con ajuste magnético al cabezal, marcadores A/B y bordes); recorta arrastrando los extremos; divide con la herramienta **Recortar / Navaja** (`C`); silencia clips, pistas o el audio global (`M`).
+- **Recorte rápido estilo Avidemux**: marcadores `[ A` y `B ]`, **Conservar A-B**, **Eliminar A-B**, dividir en cabezal (`S`) y exportación instantánea sin recodificar (**Stream Copy**) cuando es compatible.
+- **Efectos de imagen y composición (todos opcionales)**:
+  - **Composición por capa (video y foto)**: presets rápidos (`Completa`, `PiP Arr-Der`, `PiP Abj-Der`, `Mitad Izq`, `Mitad Der`, `Centrar`), escala, opacidad, posición X/Y (arrastrable en el visor), espejo H/V, rotación (`0°/90°/180°/270°`), **modos de fusión** (`Normal`, `Multiply`, `Screen`, `Overlay`, `Addition`, `Lighten`, `Darken`, `Difference`, `Soft Light`) y **Chroma Key** (pantalla verde/azul o color personalizado vía FFmpeg `colorkey`).
+  - **Color y filtros creativos**: presets de 1 clic (`Ninguno`, `B/N`, `Sepia`, `Cine`, `Frío`, `Cálido`, `Negativo`, `Bordes`), brillo, contraste, saturación, matiz (hue), temperatura y gamma con vista previa en vivo y renderizado real en FFmpeg.
+  - **Visuales, orientación y fundidos**: desenfoque gaussiano (`gblur`), viñeta (`vignette`), espejo/rotación global y fundidos de entrada/salida (`Fade In` / `Fade Out`).
+- **Subtítulos**: crea, edita, importa y exporta `.SRT`; previsualización en vivo y exportación quemada (**ASS**) o como pista blanda (**SRT**).
+- **Exportación, escalado y calidad**:
+  - Rango completo o `A → B`, contenedor (`MP4`, `MKV`, `MOV`, `WebM`), códec (`H.264`/`H.265` CPU o NVENC, `VP9`), **FPS** (`Original`, `24`, `30`, `60`, `120`, `144` o personalizado) y calidad **CRF**.
+  - Escalado opcional (`480p`, `720p`, `1080p`, `2K`, `4K`, `2×`, `Vertical 9:16` o personalizado `Ancho×Alto`) con algoritmo elegible (`Lanczos`, `Spline`, `Bicubic`, `Bilinear`) y filtros de mejora (`CAS`, `hqdn3d`, `deband`, contraste/saturación).
+  - Etapa opcional de motion blur e interpolación con **Blur v1.9** (`blur.exe`).
+- **Proxy automático**: los formatos no nativos de WebView2 (como `.avi` o `.mkv`) generan automáticamente un proxy MP4 temporal con FFmpeg.
+- **Proyectos**: guarda y abre proyectos `.ovproj` / `.rmux` en JSON (retrocompatibles).
 
-#### 🎨 Mejora de Imagen y Filtros Creativos
-* **Mejora visual opcional al exportar**: nitidez adaptativa (`cas`), reducción de ruido (`hqdn3d`), eliminación de banding (`deband`) y ajuste fino de contraste/saturación (`eq`).
-* **Color y presets de 1 clic**: `Ninguno`, `B/N`, `Sepia`, `Cine`, `Frío`, `Cálido`, `Negativo` y `Bordes`.
-* **Ajustes en tiempo real**: brillo, contraste, saturación, matiz (*hue*), temperatura y gamma con vista previa instantánea y renderizado nativo en FFmpeg.
-* **Efectos visuales y fundidos**: viñeta cinematográfica (`vignette`), espejo/rotación global y transiciones de `Fade In` / `Fade Out`.
+### Descarga lista para usar
 
-#### 🟩 Integración con Chroma Key y Composición Multipista
-* **Chroma Key**: eliminación de pantalla verde o color configurable con controles de similitud y suavizado.
-* **Composición por capa (video y foto)**: presets rápidos (`Completa`, `PiP Arr-Der`, `PiP Abj-Der`, `Mitad Izq`, `Mitad Der`, `Centrar`), escala, opacidad, rotación (`0°/90°/180°/270°`), espejo horizontal/vertical y posicionamiento arrastrando directamente sobre el visor.
-* **Modos de fusión**: `Normal`, `Multiply`, `Screen`, `Overlay`, `Addition`, `Lighten`, `Darken`, `Difference` y `SoftLight`.
+El paquete portable para Windows (`release-stable.rar`), con `rustmux.exe`, `WebView2Loader.dll` y las herramientas externas opcionales (`blur/`, `tools/yt-dlp.exe`), se distribuye aparte en la sección **Releases** de GitHub y está excluido del repositorio mediante `.gitignore`.
 
-#### 💨 Blur de Clips (Desenfoque e Interpolación)
-* **Desenfoque gaussiano (`gblur`)**: aplicable directamente como efecto visual en tus clips.
-* **Integración opcional con `blur.exe` v1.9**: aplica *motion blur* e interpolación local durante la exportación con barra de progreso y logs en tiempo real.
-
-#### 📐 Escalado de Imagen Avanzado
-* **Resoluciones de salida**: `Original`, `480p`, `720p`, `1080p`, `2K`, `4K`, `2×`, `Vertical 9:16` o personalizada (`Ancho × Alto`).
-* **Algoritmos de escalado**: `Lanczos`, `Spline`, `Bicubic` y `Bilinear`.
-
-#### ✂️ Edición Multipista y Recorte Rápido (Estilo Avidemux)
-* **Importación versátil**: botones `+ Video`, `+ Audio`, `+ Foto` (diálogos nativos de Windows) o *drag & drop* directo en la ventana.
-* **Línea de tiempo multipista**: gestiona múltiples pistas de video, audio y fotos PNG con transparencia alfa; arrastra para mover o recortar bordes; divide con precisión usando la herramienta `Navaja / Recortar`; silencia pistas, clips o el audio global.
-* **Recorte A-B sin recodificar (`stream_copy`)**: marcadores `[ A` y `B ]`, `Conservar A-B`, `Eliminar A-B`, `Dividir (S)` y `Guardar Recorte (A-B)`.
-* **Subtítulos**: edición integrada con importación/exportación `.srt`, personalización de tamaño, color y posición (quemados en formato ASS o como pista SRT).
-* **Exportación flexible**: selección de FPS (`Original`, `24`, `30`, `60`, `120`, `144` o personalizado), contenedores (`MP4`, `MKV`, `MOV`, `WebM`), códecs (`H.264/H.265` CPU o `NVENC`, `VP9`) y control de calidad `CRF`.
-* **Gestión de proyectos**: guarda y abre tus sesiones en formato `.ovproj` / `.rmux`.
-
-### 🏗️ Arquitectura
-
-* **Ventana nativa (`tao` + `wry`)**: renderiza la interfaz HTML (`src/web/index.html`) en WebView2 con soporte nativo para arrastrar y soltar archivos.
-* **Servidor HTTP local (`tiny_http` en `127.0.0.1:0`)**:
-  * Sirve la interfaz de RustMux y la API REST local (`/api/*`).
-  * Transmite medios locales mediante HTTP `Range` (`206 Partial Content`) para reproducción fluida acelerada por hardware en `<video>`, `<audio>` e `<img>`.
-  * Genera automáticamente un proxy MP4 temporal con `ffmpeg.exe` si WebView2 no soporta nativamente el formato de entrada (ej. `.avi`, `.mkv`, `.flv`).
-* **Motor en Rust (`FFmpeg` + `Blur` opcional)**:
-  * Inspección multimedia ligera usando `ffmpeg -i` (`src/media/probe.rs`), sin requerir `ffprobe`.
-  * Integración aislada con `blur/blur.exe` v1.9 (`src/export/blur_runner.rs`).
-* **Script de compilación (`build.rs`)**: copia automáticamente `WebView2Loader.dll` junto al ejecutable al compilar en `x86_64-pc-windows-gnu`.
-
-### ⌨️ Atajos de Teclado
+### Atajos de teclado
 
 | Tecla | Acción |
 | --- | --- |
 | `Espacio` | Reproducir / Pausar |
-| `←` / `→` | Retroceder / avanzar un cuadro |
-| `A` / `B` | Fijar marcador A / B en el cabezal |
+| `←` / `→` | Fotograma anterior / siguiente |
+| `A` / `B` | Marcar punto A / B en el cabezal |
 | `V` / `C` | Herramienta Selección / Navaja |
 | `S` | Dividir clip seleccionado en el cabezal |
 | `Supr` | Eliminar elemento seleccionado |
 | `M` | Silenciar / activar audio global |
 
-### 🚀 Compilación y Ejecución
+### Compilación desde el código fuente (Windows)
 
-#### Requisitos (Windows)
-* Toolchain de Rust: `x86_64-pc-windows-gnu`
-* Binarios externos en el proyecto/PATH según las funciones que uses: `ffmpeg.exe`, `yt-dlp.exe` y (opcional) `blur/blur.exe`.
-
-#### Compilar y ejecutar en modo Release
-
-```powershell
-$env:PATH = "$env:USERPROFILE\.cargo\mingw-tools;$env:PATH"
-cargo build --release
-.\target\release\openvideo.exe
-```
-
-> **Nota:** Asegúrate de mantener `WebView2Loader.dll` en la misma carpeta que `openvideo.exe` (el script `build.rs` la copia automáticamente al compilar).
-
-### 🧪 Pruebas
+Requisitos:
+- Rust (`stable-x86_64-pc-windows-gnu` o MSVC)
+- WebView2 Runtime (preinstalado en Windows 10/11)
+- `ffmpeg.exe` en el `PATH` o en `./blur/lib/ffmpeg/ffmpeg.exe`
+- Opcionales: `./blur/blur.exe` y `./tools/yt-dlp.exe`
 
 ```powershell
-$env:PATH = "$env:USERPROFILE\.cargo\mingw-tools;$env:PATH"
-
-# Tests unitarios (incluye parseo Range y servidor tiny_http 206 Partial Content)
+# Pruebas unitarias
 cargo test
 
-# Prueba E2E real con ffmpeg.exe y blur.exe
+# Pruebas E2E reales (requieren ffmpeg.exe; la de Blur requiere blur.exe)
 cargo test e2e_exportacion_recorte_multipista_y_blur -- --ignored --nocapture
-
-# Prueba E2E real de efectos de imagen y composición
+cargo test e2e_escalado_y_mejora_calidad -- --ignored --nocapture
 cargo test e2e_efectos_imagen_y_composicion -- --ignored --nocapture
+
+# Compilar ejecutable release
+cargo build --release
+.\target\release\rustmux.exe
 ```
 
-### 🔧 Nota Técnica sobre `blur.exe` v1.9
+> Mantén `WebView2Loader.dll` junto a `rustmux.exe` (`build.rs` la copia automáticamente).
 
-El binario `blur/blur.exe` incluido presenta un error al recibir simultáneamente los parámetros `-c` y `-o`. RustMux resuelve esto escribiendo un archivo `.blur-config.cfg` dentro de una carpeta temporal aislada junto al video intermedio y ejecutando:
+### Créditos y Herramientas de Terceros
 
-```text
-blur.exe -i <in> -o <out> -n -p -v
-```
+**RustMux** está escrito desde cero en Rust y **no es un *fork*** de ninguno de los proyectos listados a continuación. Únicamente los integra como **herramientas externas opcionales por línea de comandos (CLI)** (ningún código fuente ni binario de terceros se sube a este repositorio Git):
 
-De esta forma, el proceso corre dentro de `blur/` sin modificar tus archivos originales ni sobrescribir tu `blur/.blur-config.cfg`.
+- **[blur](https://github.com/f0e/blur)** de `f0e` (`blur.exe`) — *motion blur* e interpolación de cuadros opcional (**GPL-3.0**)
+- **[FFmpeg](https://ffmpeg.org)** (`ffmpeg.exe`, [código fuente](https://git.ffmpeg.org/ffmpeg.git)) — inspección multimedia, proxy de vista previa, filtros y exportación (**GPL-3.0** en compilaciones completas con `libx264`/`libx265`, o **LGPL-2.1+**)
+- **[yt-dlp](https://github.com/yt-dlp/yt-dlp)** (`yt-dlp.exe`) — descarga opcional de audio para *Load music from YouTube* (**Unlicense**)
+- **[Microsoft Edge WebView2 SDK](https://learn.microsoft.com/en-us/microsoft-edge/webview2/)** (`WebView2Loader.dll`) — entorno nativo para la interfaz HTML
+
+Consulta **[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)** para el detalle completo de atribuciones, licencias de *crates* de Rust y avisos GPL-3.0 aplicables al paquete portable (`release-stable.rar`).
+
+### Licencia
+
+El código fuente de **RustMux** está publicado bajo la **[Licencia MIT](LICENSE)**. Las herramientas de terceros se rigen por sus propias licencias indicadas arriba.
